@@ -1,5 +1,11 @@
 # neonhands
-Vibe coded web app fun app for children
+Vibe coded web app fun app for children, using Webcam
+
+Games:
+*** Draw on screen with your Hand: 1 finger
+*** Toggle sound on/off: 1/2/5/0 finger: different sounds, increasing/decreasing volume when moving closer/away from screen
+***  Keyboard on: play with finger tips, 3rd octave
+
 
 Play locally:
 * Create a folder with index.html in it
