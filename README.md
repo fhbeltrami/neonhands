@@ -1,4 +1,33 @@
 # neonhands
+
+[PTBR]
+
+Vibe coded jogo web para crianças, usando webcam
+
+Jogos:
+*** Desenhar na tela: usar 1 dedo
+*** Ligar/desligar som: 1/2/5/0 dedos: diferentes sons, aumentando ou diminuindo o volume ao aproximar/afastar a mão da tela
+*** Teclado ligado: toque com as pontas dos dedos
+
+Rodar localmente:
+* Criar pasta com o arquivo index.html 
+* Abrir CMD/Powershell
+
+Abrir Webserver:
+* python -m http.server 8000
+
+Cloudfare tunnel:
+* winget install --id Cloudflare.cloudflared
+
+Abrir novo cmd:
+* cloudflared tunnel --url http://localhost:8000
+Procure por:  https:// ([https://nome-aleatorio.trycloudflare.com](https://nome-aleatorio.trycloudflare.com)
+
+Abrir: https://nome-aleatorio.trycloudflare.com/index.html
+
+
+[EN]
+
 Vibe coded web app fun app for children, using Webcam
 
 Games:
