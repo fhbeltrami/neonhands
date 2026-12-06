@@ -1,1 +1,2339 @@
-C:\Users\ferna\OneDrive\Desktop\Estudos\Jogos\NeonHands
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NeonHands AI — Rastreamento, Desenho Neon, Teclado 3ª Oitava &amp; Áudio Espacial</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #07090e;
+      color: #f1f5f9;
+      overflow-x: hidden;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(30, 41, 59, 0.9);
+      height: 6px;
+      border-radius: 999px;
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #38bdf8;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
+      transition: transform 0.15s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+    }
+
+    .hud-pill {
+      background: rgba(9, 13, 22, 0.75);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(71, 85, 105, 0.6);
+      border-radius: 999px;
+    }
+
+    /* Fullscreen Mode Styles */
+    body.is-fullscreen header#appHeader {
+      display: none !important;
+    }
+
+    body.is-fullscreen main#mainContainer {
+      max-width: 100vw !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      gap: 0 !important;
+      position: fixed !important;
+      inset: 0 !important;
+      z-index: 40;
+    }
+
+    body.is-fullscreen section#viewportSection {
+      width: 100vw !important;
+      height: 100vh !important;
+      border-radius: 0 !important;
+      border: none !important;
+    }
+
+    body.is-fullscreen #viewportFrame {
+      aspect-ratio: auto !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      max-height: 100vh !important;
+      border-radius: 0 !important;
+    }
+
+    body.is-fullscreen #outputCanvas {
+      object-fit: cover !important;
+    }
+
+    body.is-fullscreen #regularBottomBar {
+      display: none !important;
+    }
+
+    body.is-fullscreen #fullscreenHudTop,
+    body.is-fullscreen #fullscreenHudBottom {
+      display: flex !important;
+    }
+
+    body.is-fullscreen aside#controlPanel {
+      position: fixed !important;
+      top: 74px !important;
+      right: 16px !important;
+      bottom: 84px !important;
+      width: 360px !important;
+      max-width: calc(100vw - 32px) !important;
+      z-index: 50 !important;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.85) !important;
+      transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease !important;
+    }
+
+    body.is-fullscreen.fs-panel-hidden aside#controlPanel {
+      transform: translateX(calc(100% + 28px)) !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- Top Header (Hidden in Fullscreen) -->
+  <header id="appHeader" class="w-full border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-md px-5 py-3.5 flex flex-wrap items-center justify-between gap-4 z-20">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-fuchsia-500 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+        <svg class="w-5 h-5 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M7 11.5V14m0-2.5v-6a1.5 1.5 0 113 0m-3 6a1.5 1.5 0 00-3 0v2a7.5 7.5 0 0015 0v-5a1.5 1.5 0 00-3 0m-6-3V11m0-5.5v-1a1.5 1.5 0 013 0v1m0 0V11m0-5.5a1.5 1.5 0 013 0v3m0 0V11" />
+        </svg>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">NeonHands <span class="text-cyan-400">AI</span></h1>
+          <span class="text-[10px] mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-500/25">Air Draw + Borracha + Teclado + Áudio</span>
+        </div>
+        <p class="text-xs text-slate-400 hidden sm:block">1 dedo desenha • 2 dedos apagam • Teclado Neon 3ª Oitava • Áudio Espacial</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2.5">
+      <div id="statusBadge" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900 border border-slate-800 text-xs text-slate-300">
+        <span id="statusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+        <span id="statusText">Iniciando câmera...</span>
+      </div>
+
+      <button id="headerKeyboardToggleBtn" type="button" title="Habilitar/Ocultar Teclado Neon (3ª Oitava)" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs font-medium text-slate-300 transition cursor-pointer">
+        <svg class="w-4 h-4 text-fuchsia-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+        </svg>
+        <span id="headerKeyboardLabel">Teclado Off</span>
+      </button>
+
+      <button id="headerAudioToggleBtn" type="button" title="Ativar/Desativar Sons por Gestos" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs font-medium text-slate-300 transition cursor-pointer">
+        <svg id="headerAudioIconOff" class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+        </svg>
+        <svg id="headerAudioIconOn" class="w-4 h-4 text-emerald-400 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+        </svg>
+        <span id="headerAudioLabel">Som Off</span>
+      </button>
+
+      <button id="headerFullscreenBtn" type="button" title="Modo Tela Inteira (Tecla F)" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs font-medium text-cyan-300 transition cursor-pointer">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+        </svg>
+        <span>Tela Inteira</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main id="mainContainer" class="flex-1 w-full max-w-[1460px] mx-auto p-4 lg:p-6 flex flex-col lg:flex-row items-stretch justify-center gap-5">
+
+    <!-- Central Webcam & Neon Viewport -->
+    <section id="viewportSection" class="flex-1 flex flex-col items-center justify-center relative rounded-2xl glass-panel p-2 sm:p-3 overflow-hidden shadow-2xl">
+
+      <!-- Fullscreen Top Floating HUD -->
+      <div id="fullscreenHudTop" class="hidden fixed top-4 left-4 right-4 z-50 items-center justify-between gap-3 pointer-events-none">
+        <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
+          <div class="hud-pill px-3.5 py-2 rounded-full flex items-center gap-2 text-xs text-slate-200 shadow-lg">
+            <span id="fsStatusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+            <span id="fsStatusText" class="font-medium">Ao vivo</span>
+          </div>
+          <div class="hud-pill px-3.5 py-2 rounded-full text-xs mono text-cyan-300 shadow-lg">
+            Mãos: <span id="fsHandsCount">0</span>
+          </div>
+          <div id="fsGestureBadge" class="hud-pill px-3.5 py-2 rounded-full text-xs text-slate-300 shadow-lg flex items-center gap-2">
+            <span id="fsGestureDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+            <span id="fsGestureLabel">Aguardando gesto</span>
+          </div>
+          <div id="fsAudioBadge" class="hidden hud-pill px-3.5 py-2 rounded-full text-xs text-emerald-300 shadow-lg items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+            <span id="fsAudioLabel">Áudio: 0%</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 pointer-events-auto">
+          <button id="fsToggleKeyboardBtn" type="button" class="hud-pill hover:bg-slate-800/90 px-3.5 py-2 rounded-full text-xs font-medium text-slate-200 flex items-center gap-2 shadow-lg transition cursor-pointer">
+            <svg class="w-4 h-4 text-fuchsia-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+            </svg>
+            <span id="fsToggleKeyboardText">Teclado: Off</span>
+          </button>
+
+          <button id="fsToggleAudioBtn" type="button" class="hud-pill hover:bg-slate-800/90 px-3.5 py-2 rounded-full text-xs font-medium text-slate-200 flex items-center gap-2 shadow-lg transition cursor-pointer">
+            <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+            </svg>
+            <span id="fsToggleAudioText">Som: Off</span>
+          </button>
+
+          <button id="fsTogglePanelBtn" type="button" class="hud-pill hover:bg-slate-800/90 px-3.5 py-2 rounded-full text-xs font-medium text-slate-200 flex items-center gap-2 shadow-lg transition cursor-pointer">
+            <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+            </svg>
+            <span id="fsTogglePanelText">Controles</span>
+          </button>
+
+          <button id="fsExitBtn" type="button" class="hud-pill hover:bg-rose-950/80 border-rose-500/30 px-3.5 py-2 rounded-full text-xs font-semibold text-rose-200 flex items-center gap-1.5 shadow-lg transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5l5.25 5.25" />
+            </svg>
+            <span>Sair (ESC)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Video & Canvas Wrapper -->
+      <div id="viewportFrame" class="relative w-full aspect-video max-h-[75vh] bg-slate-950 rounded-xl overflow-hidden flex items-center justify-center border border-slate-800/80">
+        <!-- Video stays attached in DOM with explicit attributes for browser autoplay/permission compatibility -->
+        <video id="webcamVideo" playsinline autoplay muted class="absolute opacity-0 pointer-events-none w-px h-px"></video>
+        <canvas id="outputCanvas" width="1280" height="720" class="w-full h-full object-contain block"></canvas>
+
+        <!-- Flash Overlay on Capture -->
+        <div id="flashOverlay" class="pointer-events-none absolute inset-0 bg-white opacity-0 transition-opacity duration-300 z-20"></div>
+
+        <!-- Startup / Direct Activation Overlay -->
+        <div id="cameraOverlay" class="absolute inset-0 bg-slate-950/85 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-30">
+          <div id="loadingSpinner" class="w-11 h-11 rounded-full border-4 border-cyan-500/20 border-t-cyan-400 animate-spin mb-4"></div>
+          <h2 id="overlayTitle" class="text-lg font-semibold text-white mb-1.5">Conectando à Webcam...</h2>
+          <p id="overlayDesc" class="text-sm text-slate-300 max-w-md mb-6 leading-relaxed">
+            Se a solicitação de permissão não aparecer automaticamente, clique no botão abaixo para ativar a câmera agora.
+          </p>
+          <div class="flex flex-wrap items-center justify-center gap-3">
+            <button id="manualStartBtn" type="button" class="px-6 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-400 hover:to-blue-400 text-slate-950 font-semibold text-sm transition cursor-pointer shadow-lg shadow-cyan-500/25 flex items-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+              <span id="manualStartBtnText">Ativar Câmera Agora</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Top Left Telemetry HUD (Regular Mode) -->
+        <div id="regularTelemetryHud" class="absolute top-3 left-3 flex flex-wrap items-center gap-2 pointer-events-none z-10">
+          <span class="px-2.5 py-1 rounded-lg bg-slate-950/75 border border-slate-800/90 text-[11px] mono text-cyan-300 backdrop-blur-md">
+            Mãos: <strong id="handsCount">0</strong>
+          </span>
+          <span id="drawStatusHud" class="px-2.5 py-1 rounded-lg bg-slate-950/75 border border-slate-800/90 text-[11px] mono text-slate-300 backdrop-blur-md flex items-center gap-1.5">
+            <span id="drawStatusDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+            <span id="drawStatusLabel">Aguardando gesto</span>
+          </span>
+          <span id="audioTelemetryHud" class="hidden px-2.5 py-1 rounded-lg bg-slate-950/75 border border-emerald-500/30 text-[11px] mono text-emerald-300 backdrop-blur-md items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span id="audioTelemetryLabel">Som: Ativo</span>
+          </span>
+        </div>
+
+        <!-- Top Right Fullscreen Expand Button (Regular Mode) -->
+        <button id="frameFullscreenBtn" type="button" title="Expandir para Tela Inteira (F)" class="absolute top-3 right-3 z-10 p-2 rounded-xl bg-slate-950/75 hover:bg-slate-900 border border-slate-800/90 text-slate-300 hover:text-cyan-300 backdrop-blur-md transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Fullscreen Bottom Floating Action Bar -->
+      <div id="fullscreenHudBottom" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 items-center gap-2.5 hud-pill px-4 py-2.5 rounded-2xl shadow-2xl">
+        <button id="fsCaptureBtn" type="button" class="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-400 hover:to-blue-400 text-slate-950 font-semibold text-xs shadow-lg shadow-cyan-500/25 transition active:scale-[0.98] cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          <span>Capturar Foto</span>
+        </button>
+
+        <button id="fsUndoBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-xs font-medium text-slate-200 transition cursor-pointer">
+          Desfazer
+        </button>
+
+        <button id="fsClearBtn" type="button" class="px-3 py-2 rounded-xl bg-rose-950/60 hover:bg-rose-900/80 border border-rose-500/30 text-xs font-medium text-rose-200 transition cursor-pointer">
+          Limpar
+        </button>
+
+        <button id="fsMirrorBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-xs font-medium text-slate-200 transition cursor-pointer">
+          Espelhar
+        </button>
+      </div>
+
+      <!-- Bottom Quick Action Bar (Regular Mode) -->
+      <div id="regularBottomBar" class="w-full mt-3 px-1 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="captureBtn" type="button" class="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-400 hover:to-blue-400 text-slate-950 font-semibold text-sm shadow-lg shadow-cyan-500/25 transition active:scale-[0.98] cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+            <span>Capturar Foto</span>
+          </button>
+
+          <button id="undoStrokeBtn" type="button" title="Desfazer último traço" class="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs font-medium text-slate-200 transition cursor-pointer">
+            <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
+            </svg>
+            <span>Desfazer</span>
+          </button>
+
+          <button id="clearDrawingBtn" type="button" title="Apagar todo o desenho" class="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-rose-950/50 hover:bg-rose-900/60 border border-rose-500/30 text-xs font-medium text-rose-200 transition cursor-pointer">
+            <svg class="w-4 h-4 text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+            <span>Limpar Rastro</span>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="restartCamBtn" type="button" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs text-cyan-300 font-medium transition cursor-pointer">
+            <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>Ativar / Reiniciar Câmera</span>
+          </button>
+
+          <button id="toggleMirrorBtn" type="button" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs text-slate-300 transition cursor-pointer">
+            <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+            </svg>
+            <span id="mirrorLabel">Espelho: ON</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Control Panel -->
+    <aside id="controlPanel" class="w-full lg:w-[370px] shrink-0 rounded-2xl glass-panel p-5 flex flex-col justify-between gap-4 max-h-[85vh] overflow-y-auto custom-scroll">
+      <div class="space-y-4">
+
+        <!-- Section: Virtual Neon Keyboard (3rd Octave) -->
+        <div class="p-3.5 rounded-xl bg-slate-900/90 border border-fuchsia-500/30 space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-fuchsia-400 shadow-[0_0_8px_#e879f9]"></span>
+              <h2 class="text-xs font-bold uppercase tracking-wider text-fuchsia-300">Teclado Neon (3ª Oitava)</h2>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input type="checkbox" id="neonKeyboardToggle" class="sr-only peer">
+              <div class="w-9 h-5 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-fuchsia-500"></div>
+            </label>
+          </div>
+
+          <p class="text-[11px] text-slate-300 leading-relaxed">
+            Exibe 8 teclas neon (<strong class="text-fuchsia-300">Dó3 a Dó4</strong>) na base da tela. Toca <strong>exclusivamente ao encostar as pontas dos dedos</strong> rastreadas pela câmera.
+          </p>
+
+          <div id="keyboardControlsBox" class="space-y-2 pt-0.5 opacity-50 pointer-events-none transition-opacity">
+            <div class="flex items-center justify-between text-xs">
+              <label for="keyboardTimbreSelect" class="text-slate-300">Timbre do Teclado</label>
+              <select id="keyboardTimbreSelect" class="bg-slate-950 border border-slate-700 text-fuchsia-200 text-xs rounded-lg px-2.5 py-1 outline-none focus:border-fuchsia-400 cursor-pointer">
+                <option value="epiano">Piano Elétrico Neon</option>
+                <option value="synthpad">Synth Pad Etéreo</option>
+                <option value="bell">Bell Cristalino</option>
+              </select>
+            </div>
+            <div class="flex items-center justify-between text-[10px] mono text-slate-400 pt-0.5">
+              <span>Escala: C3 (130.8Hz) → C4 (261.6Hz)</span>
+              <span id="lastPlayedNoteBadge" class="text-fuchsia-300 font-semibold">—</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section: Spatial Audio Synthesizer -->
+        <div class="p-3.5 rounded-xl bg-slate-900/90 border border-emerald-500/25 space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+              <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-300">Sons por Gestos (Sintetizador)</h2>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input type="checkbox" id="audioEnabledToggle" class="sr-only peer">
+              <div class="w-9 h-5 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
+            </label>
+          </div>
+
+          <p class="text-[11px] text-slate-300 leading-relaxed">
+            Aproxime ou afaste a mão da câmera para intensificar ou suavizar o som. Cada gesto gera um timbre único:
+          </p>
+
+          <div class="grid grid-cols-2 gap-1.5 text-[10px] mono">
+            <div id="gestureCard1" class="px-2 py-1.5 rounded-lg bg-slate-950/80 border border-slate-800 text-slate-400 transition">
+              ☝️ 1 Dedo: <span class="text-cyan-300">Melodia</span>
+            </div>
+            <div id="gestureCard2" class="px-2 py-1.5 rounded-lg bg-slate-950/80 border border-slate-800 text-slate-400 transition">
+              ✌️ 2 Dedos: <span class="text-amber-300">Borracha</span>
+            </div>
+            <div id="gestureCard5" class="px-2 py-1.5 rounded-lg bg-slate-950/80 border border-slate-800 text-slate-400 transition">
+              🖐️ Aberta: <span class="text-fuchsia-300">Acorde</span>
+            </div>
+            <div id="gestureCard0" class="px-2 py-1.5 rounded-lg bg-slate-950/80 border border-slate-800 text-slate-400 transition">
+              ✊ Fechada: <span class="text-rose-300">Sub-Bass</span>
+            </div>
+          </div>
+
+          <!-- Volume & Depth Meter -->
+          <div id="audioControlsBox" class="space-y-2 pt-1 opacity-50 pointer-events-none transition-opacity">
+            <div class="flex justify-between text-xs">
+              <label for="masterVolumeSlider" class="text-slate-300">Volume Mestre</label>
+              <span id="masterVolumeValue" class="mono text-emerald-300">70%</span>
+            </div>
+            <input id="masterVolumeSlider" type="range" min="10" max="100" value="70" class="w-full" />
+
+            <div class="space-y-1 pt-1">
+              <div class="flex justify-between text-[10px] mono text-slate-400">
+                <span>Proximidade (Frente / Trás)</span>
+                <span id="depthPercentLabel" class="text-emerald-300">0%</span>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-slate-950 overflow-hidden border border-slate-800">
+                <div id="depthMeterBar" class="h-full w-0 bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-75"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section: Air Drawing & Eraser -->
+        <div class="p-3.5 rounded-xl bg-slate-900/90 border border-cyan-500/25 space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]"></span>
+              <h2 class="text-xs font-bold uppercase tracking-wider text-cyan-300">Desenho no Ar &amp; Borracha</h2>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input type="checkbox" id="airDrawToggle" class="sr-only peer" checked>
+              <div class="w-9 h-5 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-cyan-500"></div>
+            </label>
+          </div>
+
+          <div class="text-[11px] text-slate-300 leading-relaxed space-y-1">
+            <p>• <strong class="text-cyan-300">1 dedo levantado:</strong> desenha rastro luminoso no ar.</p>
+            <p>• <strong class="text-amber-300">2 dedos levantados:</strong> ativa a <strong>borracha</strong> onde passar.</p>
+          </div>
+
+          <!-- Trail Max Duration Slider (0.5s to Infinite) -->
+          <div class="space-y-1.5 pt-1">
+            <div class="flex justify-between items-center text-xs">
+              <label for="trailDurationSlider" class="text-slate-300">Duração Máxima do Rastro</label>
+              <span id="trailDurationValue" class="mono text-cyan-300 font-semibold">∞ Infinito</span>
+            </div>
+            <input id="trailDurationSlider" type="range" min="0.5" max="16.0" step="0.5" value="16.0" class="w-full" />
+            <div class="flex justify-between text-[10px] text-slate-500 mono">
+              <span>0.5s</span>
+              <span>8s</span>
+              <span class="text-cyan-400 font-semibold">∞ Infinito</span>
+            </div>
+          </div>
+
+          <!-- Eraser Size Slider -->
+          <div class="space-y-1.5 pt-1">
+            <div class="flex justify-between items-center text-xs">
+              <label for="eraserSizeSlider" class="text-slate-300">Tamanho da Borracha (2 Dedos)</label>
+              <span id="eraserSizeValue" class="mono text-amber-300">38px</span>
+            </div>
+            <input id="eraserSizeSlider" type="range" min="15" max="90" step="1" value="38" class="w-full" />
+          </div>
+        </div>
+
+        <!-- Section: Contour Style -->
+        <div class="space-y-2">
+          <label class="text-xs font-semibold uppercase tracking-wider text-slate-400">Estilo do Contorno</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-style="contour" class="style-btn active px-3 py-2 rounded-xl border border-cyan-400 bg-cyan-500/15 text-cyan-200 text-xs font-medium transition cursor-pointer">
+              Contorno Suave
+            </button>
+            <button type="button" data-style="skeleton" class="style-btn px-3 py-2 rounded-xl border border-slate-800 bg-slate-900/70 text-slate-400 hover:text-slate-200 text-xs font-medium transition cursor-pointer">
+              Esqueleto Tech
+            </button>
+          </div>
+        </div>
+
+        <!-- Section: Neon Color Palette -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-semibold uppercase tracking-wider text-slate-400">Cor Neon &amp; Pincel</label>
+            <span id="activeColorHex" class="text-xs mono text-slate-300">#00F5D4</span>
+          </div>
+
+          <div class="grid grid-cols-6 gap-2" id="colorSwatches">
+            <button type="button" data-color="#00f5d4" class="color-swatch w-full aspect-square rounded-xl border-2 border-white scale-105 transition cursor-pointer" style="background:#00f5d4; box-shadow: 0 0 12px #00f5d4;" title="Ciano Elétrico"></button>
+            <button type="button" data-color="#ff2a85" class="color-swatch w-full aspect-square rounded-xl border border-slate-700 transition cursor-pointer" style="background:#ff2a85; box-shadow: 0 0 12px #ff2a85;" title="Magenta Neon"></button>
+            <button type="button" data-color="#a855f7" class="color-swatch w-full aspect-square rounded-xl border border-slate-700 transition cursor-pointer" style="background:#a855f7; box-shadow: 0 0 12px #a855f7;" title="Roxo Cyber"></button>
+            <button type="button" data-color="#39ff14" class="color-swatch w-full aspect-square rounded-xl border border-slate-700 transition cursor-pointer" style="background:#39ff14; box-shadow: 0 0 12px #39ff14;" title="Verde Matrix"></button>
+            <button type="button" data-color="#ffbe0b" class="color-swatch w-full aspect-square rounded-xl border border-slate-700 transition cursor-pointer" style="background:#ffbe0b; box-shadow: 0 0 12px #ffbe0b;" title="Ouro Solar"></button>
+            <label class="w-full aspect-square rounded-xl border border-dashed border-slate-500 flex items-center justify-center cursor-pointer hover:border-cyan-400 transition relative overflow-hidden" title="Cor Personalizada">
+              <input type="color" id="customColorInput" value="#00f5d4" class="opacity-0 absolute inset-0 w-full h-full cursor-pointer" />
+              <span class="text-xs text-slate-300 font-bold">+</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Section: Glow & Line Sliders -->
+        <div class="space-y-3 pt-1">
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <label for="lineWidthSlider" class="text-slate-300">Espessura do Traço</label>
+              <span id="lineWidthValue" class="mono text-cyan-300">7px</span>
+            </div>
+            <input id="lineWidthSlider" type="range" min="2" max="20" value="7" class="w-full" />
+          </div>
+
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <label for="glowIntensitySlider" class="text-slate-300">Intensidade do Brilho</label>
+              <span id="glowIntensityValue" class="mono text-cyan-300">28px</span>
+            </div>
+            <input id="glowIntensitySlider" type="range" min="0" max="60" value="28" class="w-full" />
+          </div>
+
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <label for="bgDimSlider" class="text-slate-300">Escurecer Fundo</label>
+              <span id="bgDimValue" class="mono text-cyan-300">25%</span>
+            </div>
+            <input id="bgDimSlider" type="range" min="0" max="85" value="25" class="w-full" />
+          </div>
+        </div>
+
+        <!-- White Core Toggle -->
+        <div class="flex items-center justify-between pt-1">
+          <span class="text-xs text-slate-300">Núcleo Branco Incandescente</span>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input type="checkbox" id="whiteCoreToggle" class="sr-only peer" checked>
+            <div class="w-9 h-5 bg-slate-800 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-cyan-500"></div>
+          </label>
+        </div>
+      </div>
+
+      <!-- Last Captured Photo Preview -->
+      <div id="capturePreviewCard" class="hidden pt-3 border-t border-slate-800/80 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-300">Última Captura</span>
+          <a id="downloadLink" href="#" download="neon-hands-art.png" class="text-xs font-semibold text-cyan-400 hover:text-cyan-300 flex items-center gap-1">
+            <span>Baixar PNG</span>
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+          </a>
+        </div>
+        <div class="rounded-xl overflow-hidden border border-slate-700/80 bg-slate-950">
+          <img id="capturedImagePreview" alt="Captura NeonHands" class="w-full h-28 object-cover" />
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    // DOM References
+    const videoElement = document.getElementById('webcamVideo');
+    const canvasElement = document.getElementById('outputCanvas');
+    const canvasCtx = canvasElement.getContext('2d');
+
+    const cameraOverlay = document.getElementById('cameraOverlay');
+    const loadingSpinner = document.getElementById('loadingSpinner');
+    const overlayTitle = document.getElementById('overlayTitle');
+    const overlayDesc = document.getElementById('overlayDesc');
+    const manualStartBtn = document.getElementById('manualStartBtn');
+    const manualStartBtnText = document.getElementById('manualStartBtnText');
+
+    const statusDot = document.getElementById('statusDot');
+    const statusText = document.getElementById('statusText');
+    const fsStatusDot = document.getElementById('fsStatusDot');
+    const fsStatusText = document.getElementById('fsStatusText');
+    const handsCountEl = document.getElementById('handsCount');
+    const fsHandsCountEl = document.getElementById('fsHandsCount');
+
+    const drawStatusDot = document.getElementById('drawStatusDot');
+    const drawStatusLabel = document.getElementById('drawStatusLabel');
+    const fsGestureDot = document.getElementById('fsGestureDot');
+    const fsGestureLabel = document.getElementById('fsGestureLabel');
+
+    // Audio UI Elements
+    const audioEnabledToggle = document.getElementById('audioEnabledToggle');
+    const headerAudioToggleBtn = document.getElementById('headerAudioToggleBtn');
+    const headerAudioIconOff = document.getElementById('headerAudioIconOff');
+    const headerAudioIconOn = document.getElementById('headerAudioIconOn');
+    const headerAudioLabel = document.getElementById('headerAudioLabel');
+    const fsToggleAudioBtn = document.getElementById('fsToggleAudioBtn');
+    const fsToggleAudioText = document.getElementById('fsToggleAudioText');
+    const audioControlsBox = document.getElementById('audioControlsBox');
+    const masterVolumeSlider = document.getElementById('masterVolumeSlider');
+    const masterVolumeValue = document.getElementById('masterVolumeValue');
+    const depthPercentLabel = document.getElementById('depthPercentLabel');
+    const depthMeterBar = document.getElementById('depthMeterBar');
+    const audioTelemetryHud = document.getElementById('audioTelemetryHud');
+    const audioTelemetryLabel = document.getElementById('audioTelemetryLabel');
+    const fsAudioBadge = document.getElementById('fsAudioBadge');
+    const fsAudioLabel = document.getElementById('fsAudioLabel');
+
+    // Virtual Neon Keyboard UI Elements
+    const neonKeyboardToggle = document.getElementById('neonKeyboardToggle');
+    const headerKeyboardToggleBtn = document.getElementById('headerKeyboardToggleBtn');
+    const headerKeyboardLabel = document.getElementById('headerKeyboardLabel');
+    const fsToggleKeyboardBtn = document.getElementById('fsToggleKeyboardBtn');
+    const fsToggleKeyboardText = document.getElementById('fsToggleKeyboardText');
+    const keyboardControlsBox = document.getElementById('keyboardControlsBox');
+    const keyboardTimbreSelect = document.getElementById('keyboardTimbreSelect');
+    const lastPlayedNoteBadge = document.getElementById('lastPlayedNoteBadge');
+
+    const gestureCards = {
+      1: document.getElementById('gestureCard1'),
+      2: document.getElementById('gestureCard2'),
+      5: document.getElementById('gestureCard5'),
+      0: document.getElementById('gestureCard0')
+    };
+
+    // Controls
+    const colorSwatches = document.querySelectorAll('.color-swatch');
+    const customColorInput = document.getElementById('customColorInput');
+    const activeColorHex = document.getElementById('activeColorHex');
+    const styleBtns = document.querySelectorAll('.style-btn');
+
+    const lineWidthSlider = document.getElementById('lineWidthSlider');
+    const lineWidthValue = document.getElementById('lineWidthValue');
+    const glowIntensitySlider = document.getElementById('glowIntensitySlider');
+    const glowIntensityValue = document.getElementById('glowIntensityValue');
+    const bgDimSlider = document.getElementById('bgDimSlider');
+    const bgDimValue = document.getElementById('bgDimValue');
+    const whiteCoreToggle = document.getElementById('whiteCoreToggle');
+
+    // Air Drawing & Eraser Controls
+    const airDrawToggle = document.getElementById('airDrawToggle');
+    const trailDurationSlider = document.getElementById('trailDurationSlider');
+    const trailDurationValue = document.getElementById('trailDurationValue');
+    const eraserSizeSlider = document.getElementById('eraserSizeSlider');
+    const eraserSizeValue = document.getElementById('eraserSizeValue');
+
+    const undoStrokeBtn = document.getElementById('undoStrokeBtn');
+    const clearDrawingBtn = document.getElementById('clearDrawingBtn');
+    const captureBtn = document.getElementById('captureBtn');
+    const toggleMirrorBtn = document.getElementById('toggleMirrorBtn');
+    const restartCamBtn = document.getElementById('restartCamBtn');
+    const mirrorLabel = document.getElementById('mirrorLabel');
+
+    // Fullscreen Controls
+    const headerFullscreenBtn = document.getElementById('headerFullscreenBtn');
+    const frameFullscreenBtn = document.getElementById('frameFullscreenBtn');
+    const fsExitBtn = document.getElementById('fsExitBtn');
+    const fsTogglePanelBtn = document.getElementById('fsTogglePanelBtn');
+    const fsTogglePanelText = document.getElementById('fsTogglePanelText');
+    const fsCaptureBtn = document.getElementById('fsCaptureBtn');
+    const fsUndoBtn = document.getElementById('fsUndoBtn');
+    const fsClearBtn = document.getElementById('fsClearBtn');
+    const fsMirrorBtn = document.getElementById('fsMirrorBtn');
+
+    const flashOverlay = document.getElementById('flashOverlay');
+    const capturePreviewCard = document.getElementById('capturePreviewCard');
+    const capturedImagePreview = document.getElementById('capturedImagePreview');
+    const downloadLink = document.getElementById('downloadLink');
+
+    // Application State
+    const MAX_SLIDER_VAL = 16.0;
+    const state = {
+      color: '#00f5d4',
+      style: 'contour',
+      lineWidth: 7,
+      glowIntensity: 28,
+      bgDim: 0.25,
+      whiteCore: true,
+      mirror: true,
+      airDrawEnabled: true,
+      trailMaxDurationMs: Infinity,
+      eraserRadius: 38,
+      isFullscreen: false,
+      audioEnabled: false,
+      masterVolume: 0.70,
+      keyboardEnabled: false,
+      keyboardTimbre: 'epiano'
+    };
+
+    // Air Drawing & Eraser State
+    let strokes = [];
+    let currentStrokesByHand = new Map();
+    let smoothedPointerByHand = new Map();
+    let eraserCursors = [];
+
+    // Camera & ML Pipeline State
+    let latestLandmarks = [];
+    let handsModel = null;
+    let isModelReady = false;
+    let isProcessingFrame = false;
+    let activeStream = null;
+    let animationFrameId = null;
+    let camAttemptToken = 0;
+
+    // =========================================================================
+    // SPATIAL GESTURE AUDIO ENGINE (Web Audio API)
+    // =========================================================================
+    class GestureAudioEngine {
+      constructor() {
+        this.ctx = null;
+        this.masterGain = null;
+        this.gestureGain = null;
+        this.filter = null;
+        this.isInitialized = false;
+
+        this.osc1 = null;
+        this.osc2 = null;
+        this.osc3 = null;
+        this.noiseNode = null;
+        this.noiseGain = null;
+        this.toneGain = null;
+
+        this.currentGestureKey = 'none';
+      }
+
+      init() {
+        if (this.isInitialized) {
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+          return;
+        }
+
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new AudioContextClass();
+
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.setValueAtTime(state.masterVolume, this.ctx.currentTime);
+        this.masterGain.connect(this.ctx.destination);
+
+        this.gestureGain = this.ctx.createGain();
+        this.gestureGain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
+
+        this.filter = this.ctx.createBiquadFilter();
+        this.filter.type = 'lowpass';
+        this.filter.frequency.setValueAtTime(600, this.ctx.currentTime);
+        this.filter.Q.setValueAtTime(3.2, this.ctx.currentTime);
+
+        this.gestureGain.connect(this.filter);
+        this.filter.connect(this.masterGain);
+
+        this.toneGain = this.ctx.createGain();
+        this.toneGain.gain.setValueAtTime(1.0, this.ctx.currentTime);
+        this.toneGain.connect(this.gestureGain);
+
+        this.noiseGain = this.ctx.createGain();
+        this.noiseGain.gain.setValueAtTime(0.0, this.ctx.currentTime);
+        this.noiseGain.connect(this.gestureGain);
+
+        this.osc1 = this.ctx.createOscillator();
+        this.osc2 = this.ctx.createOscillator();
+        this.osc3 = this.ctx.createOscillator();
+
+        this.osc1.type = 'sine';
+        this.osc2.type = 'triangle';
+        this.osc3.type = 'sine';
+
+        const g1 = this.ctx.createGain();
+        const g2 = this.ctx.createGain();
+        const g3 = this.ctx.createGain();
+        g1.gain.value = 0.45;
+        g2.gain.value = 0.25;
+        g3.gain.value = 0.20;
+
+        this.osc1.connect(g1).connect(this.toneGain);
+        this.osc2.connect(g2).connect(this.toneGain);
+        this.osc3.connect(g3).connect(this.toneGain);
+
+        this.osc1.start();
+        this.osc2.start();
+        this.osc3.start();
+
+        const bufferSize = this.ctx.sampleRate * 2;
+        const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const output = noiseBuffer.getChannelData(0);
+        let b0 = 0, b1 = 0, b2 = 0;
+        for (let i = 0; i < bufferSize; i++) {
+          const white = Math.random() * 2 - 1;
+          b0 = 0.99765 * b0 + white * 0.0990460;
+          b1 = 0.96300 * b1 + white * 0.2965164;
+          b2 = 0.57000 * b2 + white * 1.0526913;
+          output[i] = (b0 + b1 + b2 + white * 0.1848) * 0.18;
+        }
+
+        this.noiseNode = this.ctx.createBufferSource();
+        this.noiseNode.buffer = noiseBuffer;
+        this.noiseNode.loop = true;
+
+        const bandpass = this.ctx.createBiquadFilter();
+        bandpass.type = 'bandpass';
+        bandpass.frequency.value = 950;
+        bandpass.Q.value = 1.8;
+
+        this.noiseNode.connect(bandpass).connect(this.noiseGain);
+        this.noiseNode.start();
+
+        this.isInitialized = true;
+      }
+
+      setMasterVolume(vol) {
+        if (!this.isInitialized) return;
+        this.masterGain.gain.setTargetAtTime(vol, this.ctx.currentTime, 0.05);
+      }
+
+      silence() {
+        if (!this.isInitialized) return;
+        const now = this.ctx.currentTime;
+        this.gestureGain.gain.setTargetAtTime(0.0001, now, 0.08);
+        this.currentGestureKey = 'none';
+      }
+
+      update(gestureData) {
+        if (!state.audioEnabled) {
+          this.silence();
+          return;
+        }
+
+        if (!this.isInitialized) {
+          this.init();
+        }
+
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+
+        const now = this.ctx.currentTime;
+
+        if (!gestureData || !gestureData.present) {
+          this.gestureGain.gain.setTargetAtTime(0.0001, now, 0.1);
+          this.currentGestureKey = 'none';
+          return;
+        }
+
+        const depth = Math.max(0.05, Math.min(1.0, gestureData.depth));
+        const fingerCount = gestureData.fingerCount;
+        const normY = 1.0 - Math.max(0, Math.min(1, gestureData.y));
+        const normX = Math.max(0, Math.min(1, gestureData.x));
+
+        const targetGain = 0.06 + Math.pow(depth, 1.35) * 0.65;
+        const targetCutoff = 220 + Math.pow(depth, 1.5) * 4200;
+
+        this.gestureGain.gain.setTargetAtTime(targetGain, now, 0.05);
+        this.filter.frequency.setTargetAtTime(targetCutoff, now, 0.06);
+
+        if (fingerCount === 1) {
+          this.toneGain.gain.setTargetAtTime(1.0, now, 0.04);
+          this.noiseGain.gain.setTargetAtTime(0.0, now, 0.04);
+
+          if (this.currentGestureKey !== '1') {
+            this.osc1.type = 'sine';
+            this.osc2.type = 'triangle';
+            this.osc3.type = 'sine';
+            this.currentGestureKey = '1';
+          }
+
+          const baseFreq = 261.63 * Math.pow(2, normY * 2.0);
+          this.osc1.frequency.setTargetAtTime(baseFreq, now, 0.04);
+          this.osc2.frequency.setTargetAtTime(baseFreq * 1.5, now, 0.04);
+          this.osc3.frequency.setTargetAtTime(baseFreq * 2.0, now, 0.04);
+
+        } else if (fingerCount === 2) {
+          this.toneGain.gain.setTargetAtTime(0.15, now, 0.04);
+          this.noiseGain.gain.setTargetAtTime(1.25, now, 0.04);
+
+          if (this.currentGestureKey !== '2') {
+            this.osc1.type = 'sine';
+            this.osc2.type = 'sine';
+            this.osc3.type = 'sine';
+            this.currentGestureKey = '2';
+          }
+
+          const sweepFreq = 180 + normX * 220 + normY * 180;
+          this.osc1.frequency.setTargetAtTime(sweepFreq, now, 0.05);
+          this.osc2.frequency.setTargetAtTime(sweepFreq * 1.25, now, 0.05);
+          this.osc3.frequency.setTargetAtTime(sweepFreq * 1.5, now, 0.05);
+
+        } else if (fingerCount >= 5) {
+          this.toneGain.gain.setTargetAtTime(1.0, now, 0.06);
+          this.noiseGain.gain.setTargetAtTime(0.0, now, 0.06);
+
+          if (this.currentGestureKey !== '5') {
+            this.osc1.type = 'triangle';
+            this.osc2.type = 'sine';
+            this.osc3.type = 'triangle';
+            this.currentGestureKey = '5';
+          }
+
+          const root = normX < 0.5 ? 174.61 : 261.63;
+          this.osc1.frequency.setTargetAtTime(root, now, 0.08);
+          this.osc2.frequency.setTargetAtTime(root * 1.25, now, 0.08);
+          this.osc3.frequency.setTargetAtTime(root * 1.875, now, 0.08);
+
+        } else if (fingerCount === 0) {
+          this.toneGain.gain.setTargetAtTime(1.15, now, 0.05);
+          this.noiseGain.gain.setTargetAtTime(0.0, now, 0.05);
+
+          if (this.currentGestureKey !== '0') {
+            this.osc1.type = 'sawtooth';
+            this.osc2.type = 'sine';
+            this.osc3.type = 'sine';
+            this.currentGestureKey = '0';
+          }
+
+          const bassFreq = 65.41 + normY * 32.7;
+          this.osc1.frequency.setTargetAtTime(bassFreq, now, 0.05);
+          this.osc2.frequency.setTargetAtTime(bassFreq * 0.5, now, 0.05);
+          this.osc3.frequency.setTargetAtTime(bassFreq * 1.5, now, 0.05);
+
+        } else {
+          this.toneGain.gain.setTargetAtTime(0.95, now, 0.04);
+          this.noiseGain.gain.setTargetAtTime(0.0, now, 0.04);
+
+          if (this.currentGestureKey !== 'arp') {
+            this.osc1.type = 'sine';
+            this.osc2.type = 'triangle';
+            this.osc3.type = 'sine';
+            this.currentGestureKey = 'arp';
+          }
+
+          const arpNotes = [329.63, 392.00, 493.88, 587.33, 659.25];
+          const step = Math.floor(performance.now() / 130) % arpNotes.length;
+          const note = arpNotes[step] * (1 + normY * 0.5);
+          this.osc1.frequency.setTargetAtTime(note, now, 0.02);
+          this.osc2.frequency.setTargetAtTime(note * 1.5, now, 0.02);
+          this.osc3.frequency.setTargetAtTime(note * 2.0, now, 0.02);
+        }
+      }
+    }
+
+    const audioEngine = new GestureAudioEngine();
+
+    function syncAudioUI() {
+      audioEnabledToggle.checked = state.audioEnabled;
+
+      if (state.audioEnabled) {
+        headerAudioIconOff.classList.add('hidden');
+        headerAudioIconOn.classList.remove('hidden');
+        headerAudioLabel.textContent = 'Som On';
+        headerAudioLabel.classList.replace('text-slate-300', 'text-emerald-300');
+        fsToggleAudioText.textContent = 'Som: On';
+        audioControlsBox.classList.remove('opacity-50', 'pointer-events-none');
+        audioTelemetryHud.classList.remove('hidden');
+        audioTelemetryHud.classList.add('flex');
+        fsAudioBadge.classList.remove('hidden');
+        fsAudioBadge.classList.add('flex');
+      } else {
+        headerAudioIconOff.classList.remove('hidden');
+        headerAudioIconOn.classList.add('hidden');
+        headerAudioLabel.textContent = 'Som Off';
+        headerAudioLabel.classList.replace('text-emerald-300', 'text-slate-300');
+        fsToggleAudioText.textContent = 'Som: Off';
+        audioControlsBox.classList.add('opacity-50', 'pointer-events-none');
+        audioTelemetryHud.classList.add('hidden');
+        audioTelemetryHud.classList.remove('flex');
+        fsAudioBadge.classList.add('hidden');
+        fsAudioBadge.classList.remove('flex');
+        depthMeterBar.style.width = '0%';
+        depthPercentLabel.textContent = '0%';
+        highlightGestureCard(null);
+      }
+    }
+
+    function toggleAudioState(forceState) {
+      state.audioEnabled = typeof forceState === 'boolean' ? forceState : !state.audioEnabled;
+      if (state.audioEnabled) {
+        audioEngine.init();
+      } else {
+        audioEngine.silence();
+      }
+      syncAudioUI();
+    }
+
+    function highlightGestureCard(fingerCount) {
+      Object.entries(gestureCards).forEach(([key, card]) => {
+        if (!card) return;
+        const num = Number(key);
+        const isMatch = state.audioEnabled && fingerCount !== null && (
+          (num === 5 && fingerCount >= 5) ||
+          (num === fingerCount)
+        );
+        if (isMatch) {
+          card.classList.add('border-emerald-400', 'bg-emerald-950/50', 'text-white');
+          card.classList.remove('border-slate-800', 'bg-slate-950/80', 'text-slate-400');
+        } else {
+          card.classList.remove('border-emerald-400', 'bg-emerald-950/50', 'text-white');
+          card.classList.add('border-slate-800', 'bg-slate-950/80', 'text-slate-400');
+        }
+      });
+    }
+
+    audioEnabledToggle.addEventListener('change', (e) => toggleAudioState(e.target.checked));
+    headerAudioToggleBtn.addEventListener('click', () => toggleAudioState());
+    fsToggleAudioBtn.addEventListener('click', () => toggleAudioState());
+
+    masterVolumeSlider.addEventListener('input', (e) => {
+      const pct = Number(e.target.value);
+      state.masterVolume = pct / 100;
+      masterVolumeValue.textContent = `${pct}%`;
+      audioEngine.setMasterVolume(state.masterVolume);
+    });
+
+    // =========================================================================
+    // VIRTUAL NEON KEYBOARD (3RD OCTAVE: C3 to C4) — FINGERTIP TOUCH ONLY
+    // =========================================================================
+    const THIRD_OCTAVE_KEYS = [
+      { id: 0, label: 'DÓ3', note: 'C3', freq: 130.81, accent: '#00f5d4' },
+      { id: 1, label: 'RÉ3', note: 'D3', freq: 146.83, accent: '#22d3ee' },
+      { id: 2, label: 'MI3', note: 'E3', freq: 164.81, accent: '#38bdf8' },
+      { id: 3, label: 'FÁ3', note: 'F3', freq: 174.61, accent: '#818cf8' },
+      { id: 4, label: 'SOL3', note: 'G3', freq: 196.00, accent: '#a855f7' },
+      { id: 5, label: 'LÁ3', note: 'A3', freq: 220.00, accent: '#e879f9' },
+      { id: 6, label: 'SI3', note: 'B3', freq: 246.94, accent: '#ff2a85' },
+      { id: 7, label: 'DÓ4', note: 'C4', freq: 261.63, accent: '#ffbe0b' }
+    ];
+
+    const keyVisualStates = THIRD_OCTAVE_KEYS.map(() => ({
+      active: false,
+      pressLevel: 0,
+      ripples: []
+    }));
+
+    let handPressedKeyIds = new Set();
+
+    class PolyNeonKeyboardSynth {
+      constructor() {
+        this.ctx = null;
+        this.activeVoices = new Map();
+      }
+
+      ensureContext() {
+        if (!this.ctx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioContextClass();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      noteOn(keyId) {
+        if (this.activeVoices.has(keyId)) return;
+        this.ensureContext();
+
+        const keyDef = THIRD_OCTAVE_KEYS[keyId];
+        if (!keyDef) return;
+
+        const now = this.ctx.currentTime;
+        const timbre = state.keyboardTimbre;
+
+        const voiceGain = this.ctx.createGain();
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+
+        const oscMain = this.ctx.createOscillator();
+        const oscSub = this.ctx.createOscillator();
+        const subGain = this.ctx.createGain();
+
+        if (timbre === 'epiano') {
+          oscMain.type = 'triangle';
+          oscSub.type = 'sine';
+          oscMain.frequency.setValueAtTime(keyDef.freq, now);
+          oscSub.frequency.setValueAtTime(keyDef.freq * 2, now);
+          subGain.gain.setValueAtTime(0.28, now);
+          subGain.gain.exponentialRampToValueAtTime(0.03, now + 0.9);
+
+          filter.frequency.setValueAtTime(2400, now);
+          filter.frequency.exponentialRampToValueAtTime(520, now + 1.2);
+
+          voiceGain.gain.setValueAtTime(0.001, now);
+          voiceGain.gain.linearRampToValueAtTime(0.32 * state.masterVolume + 0.08, now + 0.015);
+          voiceGain.gain.exponentialRampToValueAtTime(0.14 * state.masterVolume + 0.04, now + 0.45);
+        } else if (timbre === 'synthpad') {
+          oscMain.type = 'sawtooth';
+          oscSub.type = 'triangle';
+          oscMain.frequency.setValueAtTime(keyDef.freq, now);
+          oscSub.frequency.setValueAtTime(keyDef.freq * 1.004, now);
+          subGain.gain.setValueAtTime(0.5, now);
+
+          filter.frequency.setValueAtTime(340, now);
+          filter.frequency.exponentialRampToValueAtTime(1600, now + 0.35);
+
+          voiceGain.gain.setValueAtTime(0.001, now);
+          voiceGain.gain.linearRampToValueAtTime(0.24 * state.masterVolume + 0.06, now + 0.14);
+        } else {
+          // bell
+          oscMain.type = 'sine';
+          oscSub.type = 'sine';
+          oscMain.frequency.setValueAtTime(keyDef.freq, now);
+          oscSub.frequency.setValueAtTime(keyDef.freq * 3.0, now);
+          subGain.gain.setValueAtTime(0.35, now);
+          subGain.gain.exponentialRampToValueAtTime(0.005, now + 0.5);
+
+          filter.frequency.setValueAtTime(4200, now);
+
+          voiceGain.gain.setValueAtTime(0.001, now);
+          voiceGain.gain.linearRampToValueAtTime(0.34 * state.masterVolume + 0.08, now + 0.008);
+          voiceGain.gain.exponentialRampToValueAtTime(0.08 * state.masterVolume + 0.02, now + 0.8);
+        }
+
+        oscMain.connect(filter);
+        oscSub.connect(subGain).connect(filter);
+        filter.connect(voiceGain).connect(this.ctx.destination);
+
+        oscMain.start(now);
+        oscSub.start(now);
+
+        this.activeVoices.set(keyId, { oscMain, oscSub, voiceGain });
+        lastPlayedNoteBadge.textContent = `${keyDef.label} (${keyDef.note})`;
+      }
+
+      noteOff(keyId) {
+        const voice = this.activeVoices.get(keyId);
+        if (!voice || !this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        voice.voiceGain.gain.cancelScheduledValues(now);
+        voice.voiceGain.gain.setValueAtTime(Math.max(0.001, voice.voiceGain.gain.value), now);
+        voice.voiceGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+
+        setTimeout(() => {
+          try {
+            voice.oscMain.stop();
+            voice.oscSub.stop();
+            voice.oscMain.disconnect();
+            voice.oscSub.disconnect();
+          } catch (e) {}
+        }, 250);
+
+        this.activeVoices.delete(keyId);
+      }
+
+      allNotesOff() {
+        for (const keyId of Array.from(this.activeVoices.keys())) {
+          this.noteOff(keyId);
+        }
+      }
+    }
+
+    const keyboardSynth = new PolyNeonKeyboardSynth();
+
+    function getKeyboardLayout(canvasW, canvasH) {
+      const marginX = Math.max(24, canvasW * 0.06);
+      const totalWidth = canvasW - marginX * 2;
+      const gap = Math.max(6, totalWidth * 0.012);
+      const keyWidth = (totalWidth - gap * 7) / 8;
+      const keyHeight = Math.max(95, Math.min(185, canvasH * 0.24));
+      const bottomMargin = state.isFullscreen ? 86 : Math.max(18, canvasH * 0.04);
+      const topY = canvasH - keyHeight - bottomMargin;
+
+      const rects = [];
+      for (let i = 0; i < 8; i++) {
+        rects.push({
+          ...THIRD_OCTAVE_KEYS[i],
+          x: marginX + i * (keyWidth + gap),
+          y: topY,
+          w: keyWidth,
+          h: keyHeight
+        });
+      }
+
+      return {
+        x: marginX - 10,
+        y: topY - 10,
+        w: totalWidth + 20,
+        h: keyHeight + 20,
+        keys: rects
+      };
+    }
+
+    function hitTestKeyboard(px, py, canvasW, canvasH) {
+      if (!state.keyboardEnabled) return -1;
+      const layout = getKeyboardLayout(canvasW, canvasH);
+      for (const k of layout.keys) {
+        if (px >= k.x && px <= k.x + k.w && py >= k.y && py <= k.y + k.h) {
+          return k.id;
+        }
+      }
+      return -1;
+    }
+
+    function isPointInsideKeyboardZone(px, py, canvasW, canvasH) {
+      if (!state.keyboardEnabled) return false;
+      const layout = getKeyboardLayout(canvasW, canvasH);
+      return px >= layout.x && px <= layout.x + layout.w &&
+             py >= layout.y && py <= layout.y + layout.h;
+    }
+
+    function syncActiveKeyboardNotes() {
+      for (let i = 0; i < 8; i++) {
+        const shouldBeActive = state.keyboardEnabled && handPressedKeyIds.has(i);
+        const ks = keyVisualStates[i];
+
+        if (shouldBeActive && !ks.active) {
+          ks.active = true;
+          ks.ripples.push({ progress: 0 });
+          keyboardSynth.noteOn(i);
+        } else if (!shouldBeActive && ks.active) {
+          ks.active = false;
+          keyboardSynth.noteOff(i);
+        }
+      }
+    }
+
+    function drawRoundRectPath(ctx, x, y, w, h, r) {
+      const radius = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.lineTo(x + w - radius, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+      ctx.lineTo(x + w, y + h - radius);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+      ctx.lineTo(x + radius, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+      ctx.lineTo(x, y + radius);
+      ctx.quadraticCurveTo(x, y, x + radius, y);
+      ctx.closePath();
+    }
+
+    function renderNeonKeyboard(ctx, width, height) {
+      if (!state.keyboardEnabled) return;
+
+      const layout = getKeyboardLayout(width, height);
+
+      ctx.save();
+      drawRoundRectPath(ctx, layout.x, layout.y, layout.w, layout.h, 18);
+      ctx.fillStyle = 'rgba(6, 10, 20, 0.56)';
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+      ctx.stroke();
+
+      ctx.font = '600 11px "JetBrains Mono", monospace';
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.72)';
+      ctx.textAlign = 'left';
+      ctx.fillText('TECLADO NEON • 3ª OITAVA (TOQUE COM AS PONTAS DOS DEDOS)', layout.x + 14, layout.y - 6);
+      ctx.restore();
+
+      for (const k of layout.keys) {
+        const ks = keyVisualStates[k.id];
+        const targetPress = ks.active ? 1 : 0;
+        ks.pressLevel += (targetPress - ks.pressLevel) * 0.35;
+
+        const pressOffset = ks.pressLevel * 6;
+        const kx = k.x;
+        const ky = k.y + pressOffset;
+        const kw = k.w;
+        const kh = k.h - pressOffset;
+
+        ctx.save();
+        drawRoundRectPath(ctx, kx, ky, kw, kh, 12);
+
+        const grad = ctx.createLinearGradient(kx, ky, kx, ky + kh);
+        if (ks.active) {
+          grad.addColorStop(0, k.accent + '88');
+          grad.addColorStop(1, k.accent + '38');
+        } else {
+          grad.addColorStop(0, 'rgba(15, 23, 42, 0.65)');
+          grad.addColorStop(1, 'rgba(9, 13, 24, 0.85)');
+        }
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.lineWidth = ks.active ? 3.5 : 2;
+        ctx.strokeStyle = ks.active ? '#ffffff' : k.accent;
+        ctx.shadowColor = k.accent;
+        ctx.shadowBlur = ks.active ? 28 : 12;
+        ctx.stroke();
+
+        if (ks.active) {
+          drawRoundRectPath(ctx, kx + 2, ky + 2, kw - 4, kh - 4, 10);
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = k.accent;
+          ctx.stroke();
+        }
+
+        if (ks.ripples.length > 0) {
+          ctx.save();
+          drawRoundRectPath(ctx, kx, ky, kw, kh, 12);
+          ctx.clip();
+
+          for (let rIdx = ks.ripples.length - 1; rIdx >= 0; rIdx--) {
+            const rp = ks.ripples[rIdx];
+            rp.progress += 0.045;
+            if (rp.progress >= 1) {
+              ks.ripples.splice(rIdx, 1);
+              continue;
+            }
+            const radius = rp.progress * Math.max(kw, kh) * 0.95;
+            ctx.beginPath();
+            ctx.arc(kx + kw / 2, ky + kh / 2, radius, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(255, 255, 255, ${1 - rp.progress})`;
+            ctx.lineWidth = 3 * (1 - rp.progress);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        ctx.shadowBlur = ks.active ? 14 : 6;
+        ctx.shadowColor = k.accent;
+        ctx.textAlign = 'center';
+
+        const fontSizeMain = Math.max(13, Math.min(20, kw * 0.22));
+        ctx.font = `700 ${fontSizeMain}px "Inter", sans-serif`;
+        ctx.fillStyle = ks.active ? '#ffffff' : '#f8fafc';
+        ctx.fillText(k.label, kx + kw / 2, ky + kh * 0.56);
+
+        const fontSizeSub = Math.max(10, Math.min(13, kw * 0.14));
+        ctx.font = `600 ${fontSizeSub}px "JetBrains Mono", monospace`;
+        ctx.fillStyle = ks.active ? '#ffffff' : k.accent;
+        ctx.fillText(k.note, kx + kw / 2, ky + kh * 0.80);
+
+        ctx.restore();
+      }
+    }
+
+    function syncKeyboardUI() {
+      neonKeyboardToggle.checked = state.keyboardEnabled;
+
+      if (state.keyboardEnabled) {
+        headerKeyboardLabel.textContent = 'Teclado On';
+        headerKeyboardLabel.classList.replace('text-slate-300', 'text-fuchsia-300');
+        fsToggleKeyboardText.textContent = 'Teclado: On';
+        keyboardControlsBox.classList.remove('opacity-50', 'pointer-events-none');
+      } else {
+        headerKeyboardLabel.textContent = 'Teclado Off';
+        headerKeyboardLabel.classList.replace('text-fuchsia-300', 'text-slate-300');
+        fsToggleKeyboardText.textContent = 'Teclado: Off';
+        keyboardControlsBox.classList.add('opacity-50', 'pointer-events-none');
+        handPressedKeyIds.clear();
+        syncActiveKeyboardNotes();
+        keyboardSynth.allNotesOff();
+      }
+    }
+
+    function toggleKeyboardState(forceState) {
+      state.keyboardEnabled = typeof forceState === 'boolean' ? forceState : !state.keyboardEnabled;
+      if (state.keyboardEnabled) {
+        keyboardSynth.ensureContext();
+      }
+      syncKeyboardUI();
+    }
+
+    neonKeyboardToggle.addEventListener('change', (e) => toggleKeyboardState(e.target.checked));
+    headerKeyboardToggleBtn.addEventListener('click', () => toggleKeyboardState());
+    fsToggleKeyboardBtn.addEventListener('click', () => toggleKeyboardState());
+    keyboardTimbreSelect.addEventListener('change', (e) => {
+      state.keyboardTimbre = e.target.value;
+    });
+
+    // =========================================================================
+    // FULLSCREEN MODE MANAGEMENT
+    // =========================================================================
+    function applyFullscreenUI(active) {
+      state.isFullscreen = active;
+      if (active) {
+        document.body.classList.add('is-fullscreen');
+        document.body.classList.add('fs-panel-hidden');
+        fsTogglePanelText.textContent = 'Controles';
+      } else {
+        document.body.classList.remove('is-fullscreen');
+        document.body.classList.remove('fs-panel-hidden');
+      }
+    }
+
+    async function enterFullscreenMode() {
+      applyFullscreenUI(true);
+      try {
+        if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen();
+        }
+      } catch (err) {}
+    }
+
+    async function exitFullscreenMode() {
+      applyFullscreenUI(false);
+      try {
+        if (document.fullscreenElement && document.exitFullscreen) {
+          await document.exitFullscreen();
+        }
+      } catch (err) {}
+    }
+
+    function toggleFullscreenMode() {
+      if (state.isFullscreen) {
+        exitFullscreenMode();
+      } else {
+        enterFullscreenMode();
+      }
+    }
+
+    document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement && state.isFullscreen) {
+        applyFullscreenUI(false);
+      }
+    });
+
+    headerFullscreenBtn.addEventListener('click', enterFullscreenMode);
+    frameFullscreenBtn.addEventListener('click', enterFullscreenMode);
+    fsExitBtn.addEventListener('click', exitFullscreenMode);
+
+    fsTogglePanelBtn.addEventListener('click', () => {
+      const hidden = document.body.classList.toggle('fs-panel-hidden');
+      fsTogglePanelText.textContent = hidden ? 'Controles' : 'Ocultar';
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+      if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        toggleFullscreenMode();
+      } else if (e.key === 'Escape' && state.isFullscreen) {
+        exitFullscreenMode();
+      }
+    });
+
+    // =========================================================================
+    // UI EVENT LISTENERS
+    // =========================================================================
+    colorSwatches.forEach(btn => {
+      btn.addEventListener('click', () => {
+        colorSwatches.forEach(b => {
+          b.classList.remove('border-white', 'border-2', 'scale-105');
+          b.classList.add('border-slate-700', 'border');
+        });
+        btn.classList.remove('border-slate-700', 'border');
+        btn.classList.add('border-white', 'border-2', 'scale-105');
+
+        state.color = btn.dataset.color;
+        customColorInput.value = state.color;
+        activeColorHex.textContent = state.color.toUpperCase();
+      });
+    });
+
+    customColorInput.addEventListener('input', (e) => {
+      colorSwatches.forEach(b => {
+        b.classList.remove('border-white', 'border-2', 'scale-105');
+        b.classList.add('border-slate-700', 'border');
+      });
+      state.color = e.target.value;
+      activeColorHex.textContent = state.color.toUpperCase();
+    });
+
+    styleBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        styleBtns.forEach(b => {
+          b.classList.remove('border-cyan-400', 'bg-cyan-500/15', 'text-cyan-200');
+          b.classList.add('border-slate-800', 'bg-slate-900/70', 'text-slate-400');
+        });
+        btn.classList.remove('border-slate-800', 'bg-slate-900/70', 'text-slate-400');
+        btn.classList.add('border-cyan-400', 'bg-cyan-500/15', 'text-cyan-200');
+        state.style = btn.dataset.style;
+      });
+    });
+
+    lineWidthSlider.addEventListener('input', (e) => {
+      state.lineWidth = Number(e.target.value);
+      lineWidthValue.textContent = `${state.lineWidth}px`;
+    });
+
+    glowIntensitySlider.addEventListener('input', (e) => {
+      state.glowIntensity = Number(e.target.value);
+      glowIntensityValue.textContent = `${state.glowIntensity}px`;
+    });
+
+    bgDimSlider.addEventListener('input', (e) => {
+      const pct = Number(e.target.value);
+      state.bgDim = pct / 100;
+      bgDimValue.textContent = `${pct}%`;
+    });
+
+    whiteCoreToggle.addEventListener('change', (e) => {
+      state.whiteCore = e.target.checked;
+    });
+
+    airDrawToggle.addEventListener('change', (e) => {
+      state.airDrawEnabled = e.target.checked;
+      if (!state.airDrawEnabled) {
+        currentStrokesByHand.clear();
+        eraserCursors = [];
+        updateGestureHud('idle', 'Desenho desativado');
+      }
+    });
+
+    trailDurationSlider.addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      if (val >= MAX_SLIDER_VAL) {
+        state.trailMaxDurationMs = Infinity;
+        trailDurationValue.textContent = '∞ Infinito';
+      } else {
+        state.trailMaxDurationMs = val * 1000;
+        trailDurationValue.textContent = `${val.toFixed(1)}s`;
+      }
+    });
+
+    eraserSizeSlider.addEventListener('input', (e) => {
+      state.eraserRadius = Number(e.target.value);
+      eraserSizeValue.textContent = `${state.eraserRadius}px`;
+    });
+
+    function undoLastStroke() {
+      if (strokes.length > 0) {
+        strokes.pop();
+        currentStrokesByHand.clear();
+      }
+    }
+
+    function clearAllStrokes() {
+      strokes = [];
+      currentStrokesByHand.clear();
+    }
+
+    function toggleMirror() {
+      state.mirror = !state.mirror;
+      mirrorLabel.textContent = `Espelho: ${state.mirror ? 'ON' : 'OFF'}`;
+      currentStrokesByHand.clear();
+      smoothedPointerByHand.clear();
+    }
+
+    undoStrokeBtn.addEventListener('click', undoLastStroke);
+    fsUndoBtn.addEventListener('click', undoLastStroke);
+
+    clearDrawingBtn.addEventListener('click', clearAllStrokes);
+    fsClearBtn.addEventListener('click', clearAllStrokes);
+
+    toggleMirrorBtn.addEventListener('click', toggleMirror);
+    fsMirrorBtn.addEventListener('click', toggleMirror);
+
+    manualStartBtn.addEventListener('click', () => startWebcam(true));
+    restartCamBtn.addEventListener('click', () => startWebcam(true));
+
+    // Capture Photo
+    function capturePhoto() {
+      flashOverlay.style.opacity = '0.85';
+      setTimeout(() => {
+        flashOverlay.style.opacity = '0';
+      }, 160);
+
+      const dataURL = canvasElement.toDataURL('image/png');
+      capturedImagePreview.src = dataURL;
+      downloadLink.href = dataURL;
+      downloadLink.download = `neon-hands-${Date.now()}.png`;
+      capturePreviewCard.classList.remove('hidden');
+    }
+
+    captureBtn.addEventListener('click', capturePhoto);
+    fsCaptureBtn.addEventListener('click', capturePhoto);
+
+    // =========================================================================
+    // HAND GEOMETRY, DEPTH & GESTURE DETECTION
+    // =========================================================================
+    const HAND_CHAIN_INDICES = [
+      0, 1, 2, 3, 4, 3, 2, 5,
+      6, 7, 8, 7, 6, 5, 9,
+      10, 11, 12, 11, 10, 9, 13,
+      14, 15, 16, 15, 14, 13, 17,
+      18, 19, 20, 19, 18, 17, 0
+    ];
+
+    const HAND_CONNECTIONS = [
+      [0,1],[1,2],[2,3],[3,4],
+      [0,5],[5,6],[6,7],[7,8],
+      [5,9],[9,10],[10,11],[11,12],
+      [9,13],[13,14],[14,15],[15,16],
+      [13,17],[0,17],[17,18],[18,19],[19,20]
+    ];
+
+    const FINGERTIP_INDICES = [4, 8, 12, 16, 20];
+
+    function dist2D(a, b) {
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    }
+
+    function computeHandDepth(landmarks) {
+      const wrist = landmarks[0];
+      const indexMcp = landmarks[5];
+      const pinkyMcp = landmarks[17];
+      const middleMcp = landmarks[9];
+
+      const palmLength = dist2D(wrist, middleMcp);
+      const palmWidth = dist2D(indexMcp, pinkyMcp);
+      const apparentSize = (palmLength + palmWidth) * 0.5;
+
+      return Math.max(0, Math.min(1, (apparentSize - 0.075) / 0.25));
+    }
+
+    function detectExtendedFingers(landmarks) {
+      const wrist = landmarks[0];
+      const extended = [];
+
+      const fingers = [
+        { name: 'Indicador', tip: 8, pip: 6, mcp: 5 },
+        { name: 'Médio',     tip: 12, pip: 10, mcp: 9 },
+        { name: 'Anelar',    tip: 16, pip: 14, mcp: 13 },
+        { name: 'Mínimo',    tip: 20, pip: 18, mcp: 17 }
+      ];
+
+      for (const f of fingers) {
+        const dTip = dist2D(landmarks[f.tip], wrist);
+        const dPip = dist2D(landmarks[f.pip], wrist);
+        const dMcp = dist2D(landmarks[f.mcp], wrist);
+        if (dTip > dPip * 1.08 && dTip > dMcp * 1.15) {
+          extended.push(f);
+        }
+      }
+
+      const thumbTip = landmarks[4];
+      const thumbIp = landmarks[3];
+      const indexMcp = landmarks[5];
+      const pinkyMcp = landmarks[17];
+
+      const dThumbTipWrist = dist2D(thumbTip, wrist);
+      const dThumbIpWrist = dist2D(thumbIp, wrist);
+      const dThumbTipIndexMcp = dist2D(thumbTip, indexMcp);
+      const palmWidth = dist2D(indexMcp, pinkyMcp);
+
+      if (dThumbTipWrist > dThumbIpWrist * 1.08 && dThumbTipIndexMcp > palmWidth * 0.65) {
+        extended.push({ name: 'Polegar', tip: 4, pip: 3, mcp: 2 });
+      }
+
+      return extended;
+    }
+
+    function toCanvasCoords(landmark, width, height) {
+      const normX = state.mirror ? (1 - landmark.x) : landmark.x;
+      return {
+        x: normX * width,
+        y: landmark.y * height
+      };
+    }
+
+    function updateGestureHud(mode, text) {
+      drawStatusLabel.textContent = text;
+      fsGestureLabel.textContent = text;
+
+      drawStatusDot.className = 'w-2 h-2 rounded-full';
+      fsGestureDot.className = 'w-2 h-2 rounded-full';
+
+      if (mode === 'drawing') {
+        drawStatusDot.classList.add('bg-emerald-400', 'animate-ping');
+        fsGestureDot.classList.add('bg-emerald-400', 'animate-ping');
+        drawStatusLabel.className = 'text-emerald-300 font-semibold';
+        fsGestureLabel.className = 'text-emerald-300 font-semibold';
+      } else if (mode === 'erasing') {
+        drawStatusDot.classList.add('bg-amber-400', 'animate-pulse');
+        fsGestureDot.classList.add('bg-amber-400', 'animate-pulse');
+        drawStatusLabel.className = 'text-amber-300 font-semibold';
+        fsGestureLabel.className = 'text-amber-300 font-semibold';
+      } else if (mode === 'keyboard') {
+        drawStatusDot.classList.add('bg-fuchsia-400', 'animate-pulse');
+        fsGestureDot.classList.add('bg-fuchsia-400', 'animate-pulse');
+        drawStatusLabel.className = 'text-fuchsia-300 font-semibold';
+        fsGestureLabel.className = 'text-fuchsia-300 font-semibold';
+      } else {
+        drawStatusDot.classList.add('bg-slate-500');
+        fsGestureDot.classList.add('bg-slate-500');
+        drawStatusLabel.className = 'text-slate-300';
+        fsGestureLabel.className = 'text-slate-300';
+      }
+    }
+
+    // =========================================================================
+    // ERASER LOGIC (2 FINGERS GESTURE)
+    // =========================================================================
+    function eraseAtPoint(ex, ey, radius) {
+      const rSq = radius * radius;
+      const updatedStrokes = [];
+
+      for (const stroke of strokes) {
+        let currentSegment = [];
+        for (const pt of stroke.points) {
+          const dx = pt.x - ex;
+          const dy = pt.y - ey;
+          if (dx * dx + dy * dy <= rSq) {
+            if (currentSegment.length > 0) {
+              updatedStrokes.push({ ...stroke, points: currentSegment });
+              currentSegment = [];
+            }
+          } else {
+            currentSegment.push(pt);
+          }
+        }
+        if (currentSegment.length > 0) {
+          updatedStrokes.push({ ...stroke, points: currentSegment });
+        }
+      }
+
+      strokes = updatedStrokes;
+    }
+
+    function drawEraserCursor(ctx, x, y, radius) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.14)';
+      ctx.fill();
+
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([6, 5]);
+      ctx.strokeStyle = '#fbbf24';
+      ctx.shadowColor = '#f59e0b';
+      ctx.shadowBlur = 14;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.setLineDash([]);
+      ctx.arc(x, y, 3, 0, Math.PI * 2);
+      ctx.fillStyle = '#fef3c7';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // AIR DRAWING LOGIC (FADING OR INFINITE)
+    // =========================================================================
+    function pruneExpiredStrokes(now) {
+      if (!Number.isFinite(state.trailMaxDurationMs)) {
+        return;
+      }
+      const maxAge = state.trailMaxDurationMs;
+      strokes = strokes
+        .map(stroke => ({
+          ...stroke,
+          points: stroke.points.filter(pt => (now - pt.time) <= maxAge)
+        }))
+        .filter(stroke => stroke.points.length > 0);
+    }
+
+    function renderAirStrokes(ctx, now) {
+      pruneExpiredStrokes(now);
+      if (strokes.length === 0) return;
+
+      const isInfinite = !Number.isFinite(state.trailMaxDurationMs);
+      const maxAge = state.trailMaxDurationMs;
+
+      for (const stroke of strokes) {
+        const pts = stroke.points;
+        if (pts.length === 0) continue;
+
+        if (pts.length === 1) {
+          const p = pts[0];
+          const life = isInfinite ? 1 : Math.max(0, 1 - (now - p.time) / maxAge);
+          if (life <= 0.01) continue;
+
+          ctx.save();
+          ctx.globalAlpha = life;
+          ctx.fillStyle = stroke.whiteCore ? '#ffffff' : stroke.color;
+          ctx.shadowColor = stroke.color;
+          ctx.shadowBlur = stroke.glowIntensity * life;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, Math.max(1.5, (stroke.lineWidth * 0.6) * (0.35 + 0.65 * life)), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+          continue;
+        }
+
+        if (isInfinite) {
+          ctx.save();
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = stroke.color;
+          ctx.lineWidth = stroke.lineWidth + 2;
+          ctx.shadowColor = stroke.color;
+          ctx.shadowBlur = stroke.glowIntensity;
+
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length - 1; i++) {
+            const midX = (pts[i].x + pts[i + 1].x) / 2;
+            const midY = (pts[i].y + pts[i + 1].y) / 2;
+            ctx.quadraticCurveTo(pts[i].x, pts[i].y, midX, midY);
+          }
+          const last = pts[pts.length - 1];
+          ctx.lineTo(last.x, last.y);
+          ctx.stroke();
+
+          if (stroke.whiteCore) {
+            ctx.shadowBlur = stroke.glowIntensity * 0.35;
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = Math.max(2, stroke.lineWidth * 0.42);
+            ctx.stroke();
+          }
+          ctx.restore();
+          continue;
+        }
+
+        for (let i = 0; i < pts.length - 1; i++) {
+          const p0 = pts[i];
+          const p1 = pts[i + 1];
+
+          const pPrev = i > 0 ? pts[i - 1] : p0;
+
+          const startX = i === 0 ? p0.x : (pPrev.x + p0.x) / 2;
+          const startY = i === 0 ? p0.y : (pPrev.y + p0.y) / 2;
+          const endX = i === pts.length - 2 ? p1.x : (p0.x + p1.x) / 2;
+          const endY = i === pts.length - 2 ? p1.y : (p0.y + p1.y) / 2;
+
+          const age = now - p1.time;
+          const life = Math.max(0, 1 - age / maxAge);
+          if (life <= 0.01) continue;
+
+          const easedAlpha = Math.pow(life, 0.85);
+          const taper = 0.25 + 0.75 * life;
+
+          ctx.save();
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.globalAlpha = easedAlpha;
+
+          ctx.beginPath();
+          ctx.moveTo(startX, startY);
+          ctx.quadraticCurveTo(p0.x, p0.y, endX, endY);
+
+          ctx.strokeStyle = stroke.color;
+          ctx.lineWidth = Math.max(1.5, (stroke.lineWidth + 2) * taper);
+          ctx.shadowColor = stroke.color;
+          ctx.shadowBlur = stroke.glowIntensity * easedAlpha;
+          ctx.stroke();
+
+          if (stroke.whiteCore) {
+            ctx.shadowBlur = stroke.glowIntensity * 0.35 * easedAlpha;
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = Math.max(1, stroke.lineWidth * 0.42 * taper);
+            ctx.stroke();
+          }
+
+          ctx.restore();
+        }
+      }
+    }
+
+    function drawBrushTipIndicator(ctx, x, y) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(x, y, state.lineWidth + 6, 0, Math.PI * 2);
+      ctx.strokeStyle = state.color;
+      ctx.lineWidth = 2;
+      ctx.shadowColor = state.color;
+      ctx.shadowBlur = 16;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(x, y, 4, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // HAND NEON CONTOUR RENDERING
+    // =========================================================================
+    function buildHandPath(ctx, landmarks, width, height) {
+      ctx.beginPath();
+      if (state.style === 'contour') {
+        const pts = HAND_CHAIN_INDICES.map(idx => toCanvasCoords(landmarks[idx], width, height));
+        if (pts.length < 2) return;
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length - 1; i++) {
+          const midX = (pts[i].x + pts[i + 1].x) / 2;
+          const midY = (pts[i].y + pts[i + 1].y) / 2;
+          ctx.quadraticCurveTo(pts[i].x, pts[i].y, midX, midY);
+        }
+        ctx.closePath();
+      } else {
+        for (const [startIdx, endIdx] of HAND_CONNECTIONS) {
+          const p1 = toCanvasCoords(landmarks[startIdx], width, height);
+          const p2 = toCanvasCoords(landmarks[endIdx], width, height);
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+        }
+      }
+    }
+
+    function drawGlowingHand(ctx, landmarks, width, height) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      buildHandPath(ctx, landmarks, width, height);
+      ctx.strokeStyle = state.color;
+      ctx.lineWidth = state.lineWidth + 4;
+      ctx.shadowColor = state.color;
+      ctx.shadowBlur = state.glowIntensity * 1.4;
+      ctx.globalAlpha = 0.7;
+      ctx.stroke();
+
+      ctx.lineWidth = state.lineWidth;
+      ctx.shadowBlur = state.glowIntensity * 0.75;
+      ctx.globalAlpha = 0.95;
+      ctx.stroke();
+
+      if (state.whiteCore) {
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(1.5, state.lineWidth * 0.36);
+        ctx.shadowColor = '#ffffff';
+        ctx.shadowBlur = state.glowIntensity * 0.25;
+        ctx.globalAlpha = 1;
+        ctx.stroke();
+      }
+
+      if (state.style === 'skeleton') {
+        for (let i = 0; i < landmarks.length; i++) {
+          const pt = toCanvasCoords(landmarks[i], width, height);
+          const isTip = [4, 8, 12, 16, 20].includes(i);
+          const radius = isTip ? Math.max(4, state.lineWidth * 0.8) : Math.max(2.5, state.lineWidth * 0.48);
+
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, radius, 0, Math.PI * 2);
+          ctx.fillStyle = state.whiteCore ? '#ffffff' : state.color;
+          ctx.shadowColor = state.color;
+          ctx.shadowBlur = state.glowIntensity;
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // HAND DETECTION RESULTS & GESTURE STATE MACHINE
+    // =========================================================================
+    function handleHandResults(results) {
+      isProcessingFrame = false;
+      const landmarksList = results.multiHandLandmarks || [];
+      latestLandmarks = landmarksList;
+
+      const count = landmarksList.length;
+      handsCountEl.textContent = count;
+      fsHandsCountEl.textContent = count;
+
+      const width = canvasElement.width || 1280;
+      const height = canvasElement.height || 720;
+      const now = performance.now();
+
+      const activeHandIndices = new Set();
+      let hudMode = 'idle';
+      let hudMessage = 'Aguardando gesto';
+      let activeBrushTips = [];
+      eraserCursors = [];
+
+      const nextHandKeys = new Set();
+      let primaryAudioGesture = null;
+
+      landmarksList.forEach((landmarks, handIdx) => {
+        activeHandIndices.add(handIdx);
+        const extendedFingers = detectExtendedFingers(landmarks);
+        const fingerCount = extendedFingers.length;
+        const depth = computeHandDepth(landmarks);
+
+        // Check ALL 5 fingertips against Virtual Neon Keyboard keys
+        if (state.keyboardEnabled) {
+          for (const tipIdx of FINGERTIP_INDICES) {
+            const tipPt = toCanvasCoords(landmarks[tipIdx], width, height);
+            const hitKey = hitTestKeyboard(tipPt.x, tipPt.y, width, height);
+            if (hitKey !== -1) {
+              nextHandKeys.add(hitKey);
+            }
+          }
+        }
+
+        if (handIdx === 0) {
+          const refPt = fingerCount === 1
+            ? landmarks[extendedFingers[0].tip]
+            : landmarks[9];
+          primaryAudioGesture = {
+            present: true,
+            fingerCount,
+            depth,
+            x: state.mirror ? (1 - refPt.x) : refPt.x,
+            y: refPt.y
+          };
+        }
+
+        if (!state.airDrawEnabled) {
+          currentStrokesByHand.delete(handIdx);
+          return;
+        }
+
+        if (fingerCount === 1) {
+          const activeFinger = extendedFingers[0];
+          const rawPt = toCanvasCoords(landmarks[activeFinger.tip], width, height);
+
+          if (isPointInsideKeyboardZone(rawPt.x, rawPt.y, width, height)) {
+            currentStrokesByHand.delete(handIdx);
+            smoothedPointerByHand.delete(handIdx);
+            hudMode = 'keyboard';
+            hudMessage = 'Tocando Teclado Neon';
+            return;
+          }
+
+          const prevSmoothed = smoothedPointerByHand.get(handIdx);
+          const smoothFactor = 0.42;
+          const pt = prevSmoothed
+            ? {
+                x: prevSmoothed.x + (rawPt.x - prevSmoothed.x) * smoothFactor,
+                y: prevSmoothed.y + (rawPt.y - prevSmoothed.y) * smoothFactor
+              }
+            : rawPt;
+          smoothedPointerByHand.set(handIdx, pt);
+
+          let stroke = currentStrokesByHand.get(handIdx);
+          if (!stroke) {
+            stroke = {
+              color: state.color,
+              lineWidth: state.lineWidth,
+              glowIntensity: state.glowIntensity,
+              whiteCore: state.whiteCore,
+              points: [{ x: pt.x, y: pt.y, time: now }]
+            };
+            strokes.push(stroke);
+            currentStrokesByHand.set(handIdx, stroke);
+          } else {
+            const lastPt = stroke.points[stroke.points.length - 1];
+            if (Math.hypot(pt.x - lastPt.x, pt.y - lastPt.y) >= 2.2) {
+              stroke.points.push({ x: pt.x, y: pt.y, time: now });
+            }
+          }
+
+          activeBrushTips.push(pt);
+          hudMode = 'drawing';
+          hudMessage = `Desenhando (${activeFinger.name})`;
+
+        } else if (fingerCount === 2) {
+          currentStrokesByHand.delete(handIdx);
+          smoothedPointerByHand.delete(handIdx);
+
+          const p1 = toCanvasCoords(landmarks[extendedFingers[0].tip], width, height);
+          const p2 = toCanvasCoords(landmarks[extendedFingers[1].tip], width, height);
+          const midX = (p1.x + p2.x) * 0.5;
+          const midY = (p1.y + p2.y) * 0.5;
+
+          eraseAtPoint(midX, midY, state.eraserRadius);
+          eraserCursors.push({ x: midX, y: midY, radius: state.eraserRadius });
+
+          if (hudMode !== 'drawing') {
+            hudMode = 'erasing';
+            hudMessage = 'Modo Borracha (2 dedos)';
+          }
+
+        } else {
+          currentStrokesByHand.delete(handIdx);
+          smoothedPointerByHand.delete(handIdx);
+          if (hudMode === 'idle') {
+            hudMessage = fingerCount === 0
+              ? 'Punho fechado (pausado)'
+              : `${fingerCount} dedos (pausado)`;
+          }
+        }
+      });
+
+      for (const key of currentStrokesByHand.keys()) {
+        if (!activeHandIndices.has(key)) {
+          currentStrokesByHand.delete(key);
+          smoothedPointerByHand.delete(key);
+        }
+      }
+
+      handPressedKeyIds = nextHandKeys;
+      syncActiveKeyboardNotes();
+
+      if (handPressedKeyIds.size > 0) {
+        const activeNames = Array.from(handPressedKeyIds).map(id => THIRD_OCTAVE_KEYS[id].label).join(' + ');
+        hudMode = 'keyboard';
+        hudMessage = `Teclado: ${activeNames}`;
+      }
+
+      audioEngine.update(primaryAudioGesture);
+      if (state.audioEnabled) {
+        if (primaryAudioGesture) {
+          const depthPct = Math.round(primaryAudioGesture.depth * 100);
+          depthMeterBar.style.width = `${depthPct}%`;
+          depthPercentLabel.textContent = `${depthPct}%`;
+          audioTelemetryLabel.textContent = `Som: ${depthPct}%`;
+          fsAudioLabel.textContent = `Áudio: ${depthPct}%`;
+          highlightGestureCard(primaryAudioGesture.fingerCount);
+        } else {
+          depthMeterBar.style.width = '0%';
+          depthPercentLabel.textContent = '0%';
+          audioTelemetryLabel.textContent = 'Som: Aguardando mão';
+          fsAudioLabel.textContent = 'Áudio: Aguardando';
+          highlightGestureCard(null);
+        }
+      }
+
+      if (state.airDrawEnabled || handPressedKeyIds.size > 0) {
+        updateGestureHud(hudMode, hudMessage);
+      }
+
+      window.__activeBrushTips = activeBrushTips;
+    }
+
+    // =========================================================================
+    // RENDER LOOP & ROBUST WEBCAM INITIALIZATION
+    // =========================================================================
+    function renderLoop() {
+      const width = canvasElement.width || 1280;
+      const height = canvasElement.height || 720;
+      const now = performance.now();
+
+      if (videoElement.readyState >= 2 && videoElement.videoWidth > 0) {
+        if (canvasElement.width !== videoElement.videoWidth || canvasElement.height !== videoElement.videoHeight) {
+          canvasElement.width = videoElement.videoWidth;
+          canvasElement.height = videoElement.videoHeight;
+        }
+
+        const vw = canvasElement.width;
+        const vh = canvasElement.height;
+
+        canvasCtx.save();
+        canvasCtx.clearRect(0, 0, vw, vh);
+
+        if (state.mirror) {
+          canvasCtx.translate(vw, 0);
+          canvasCtx.scale(-1, 1);
+        }
+        canvasCtx.drawImage(videoElement, 0, 0, vw, vh);
+        canvasCtx.restore();
+
+        if (state.bgDim > 0) {
+          canvasCtx.fillStyle = `rgba(4, 7, 15, ${state.bgDim})`;
+          canvasCtx.fillRect(0, 0, vw, vh);
+        }
+
+        renderAirStrokes(canvasCtx, now);
+        renderNeonKeyboard(canvasCtx, vw, vh);
+
+        for (const landmarks of latestLandmarks) {
+          drawGlowingHand(canvasCtx, landmarks, vw, vh);
+        }
+
+        const tips = window.__activeBrushTips || [];
+        for (const tip of tips) {
+          drawBrushTipIndicator(canvasCtx, tip.x, tip.y);
+        }
+
+        for (const cursor of eraserCursors) {
+          drawEraserCursor(canvasCtx, cursor.x, cursor.y, cursor.radius);
+        }
+
+        if (isModelReady && handsModel && !isProcessingFrame) {
+          isProcessingFrame = true;
+          handsModel.send({ image: videoElement }).catch(() => {
+            isProcessingFrame = false;
+          });
+        }
+      } else {
+        // Dark Studio Backdrop while waiting for webcam
+        const grad = canvasCtx.createRadialGradient(width / 2, height / 2, 40, width / 2, height / 2, width * 0.7);
+        grad.addColorStop(0, '#0f172a');
+        grad.addColorStop(1, '#04060b');
+        canvasCtx.fillStyle = grad;
+        canvasCtx.fillRect(0, 0, width, height);
+
+        renderNeonKeyboard(canvasCtx, width, height);
+      }
+
+      animationFrameId = requestAnimationFrame(renderLoop);
+    }
+
+    function initMediaPipeHands() {
+      if (handsModel) return;
+
+      if (typeof Hands === 'undefined') {
+        statusText.textContent = 'Câmera ativa • IA indisponível';
+        return;
+      }
+
+      handsModel = new Hands({
+        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+      });
+
+      handsModel.setOptions({
+        maxNumHands: 2,
+        modelComplexity: 1,
+        minDetectionConfidence: 0.65,
+        minTrackingConfidence: 0.65
+      });
+
+      handsModel.onResults(handleHandResults);
+      isModelReady = true;
+    }
+
+    async function acquireMediaStream() {
+      const constraintOptions = [
+        { video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
+        { video: { facingMode: 'user' }, audio: false },
+        { video: true, audio: false }
+      ];
+
+      let lastErr = null;
+      for (const constraints of constraintOptions) {
+        try {
+          return await navigator.mediaDevices.getUserMedia(constraints);
+        } catch (err) {
+          lastErr = err;
+          if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+            throw err;
+          }
+        }
+      }
+
+      if (navigator.mediaDevices.enumerateDevices) {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const videoDevices = devices.filter(d => d.kind === 'videoinput');
+        for (const dev of videoDevices) {
+          try {
+            return await navigator.mediaDevices.getUserMedia({
+              video: { deviceId: { exact: dev.deviceId } },
+              audio: false
+            });
+          } catch (e) {
+            lastErr = e;
+          }
+        }
+      }
+
+      throw lastErr || new Error('Não foi possível acessar a webcam.');
+    }
+
+    async function startWebcam(isUserGesture = false) {
+      const currentToken = ++camAttemptToken;
+
+      cameraOverlay.classList.remove('hidden');
+      loadingSpinner.classList.remove('hidden');
+      overlayTitle.textContent = 'Solicitando acesso à câmera...';
+      overlayDesc.textContent = isUserGesture
+        ? 'Confirme no pop-up do navegador para liberar sua webcam.'
+        : 'Aguardando permissão do navegador. Caso não apareça automaticamente, clique em "Ativar Câmera Agora".';
+      manualStartBtnText.textContent = 'Ativar Câmera Agora';
+
+      statusDot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+      statusText.textContent = 'Iniciando câmera...';
+
+      if (activeStream) {
+        activeStream.getTracks().forEach(track => track.stop());
+        activeStream = null;
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        loadingSpinner.classList.add('hidden');
+        overlayTitle.textContent = 'Navegador incompatível';
+        overlayDesc.textContent = 'Seu navegador não suporta acesso à webcam ou a página não está em contexto seguro (HTTPS/localhost).';
+        return;
+      }
+
+      let promptTimeout = setTimeout(() => {
+        if (currentToken === camAttemptToken && !activeStream) {
+          loadingSpinner.classList.add('hidden');
+          overlayTitle.textContent = 'Clique para liberar a câmera';
+          overlayDesc.textContent = 'O navegador está aguardando sua interação direta para abrir a webcam. Clique no botão azul abaixo:';
+        }
+      }, 3000);
+
+      try {
+        const stream = await acquireMediaStream();
+        clearTimeout(promptTimeout);
+
+        if (currentToken !== camAttemptToken) {
+          stream.getTracks().forEach(t => t.stop());
+          return;
+        }
+
+        activeStream = stream;
+        videoElement.srcObject = stream;
+        videoElement.muted = true;
+        videoElement.playsInline = true;
+
+        await new Promise((resolve) => {
+          if (videoElement.readyState >= 1) {
+            resolve();
+          } else {
+            videoElement.onloadedmetadata = () => resolve();
+          }
+        });
+
+        await videoElement.play();
+
+        cameraOverlay.classList.add('hidden');
+        statusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]';
+        statusText.textContent = 'Câmera ativa • IA pronta';
+        fsStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]';
+        fsStatusText.textContent = 'Câmera ativa • IA pronta';
+
+        initMediaPipeHands();
+      } catch (err) {
+        clearTimeout(promptTimeout);
+        if (currentToken !== camAttemptToken) return;
+
+        loadingSpinner.classList.add('hidden');
+        statusDot.className = 'w-2 h-2 rounded-full bg-rose-500';
+        statusText.textContent = 'Câmera aguardando permissão';
+
+        let reason = 'Verifique se a câmera está conectada e clique no botão abaixo para tentar novamente.';
+        if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
+          reason = 'Permissão de câmera negada ou bloqueada pelo navegador/iframe. Clique no ícone de câmera/cadeado na barra de endereço para permitir o acesso e clique em "Ativar Câmera Agora".';
+        } else if (err && (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError')) {
+          reason = 'Nenhuma webcam foi encontrada conectada a este dispositivo.';
+        } else if (err && (err.name === 'NotReadableError' || err.name === 'TrackStartError')) {
+          reason = 'A câmera já está em uso por outro programa (Zoom, Meet, Teams, OBS). Feche o outro aplicativo e clique em "Ativar Câmera Agora".';
+        }
+
+        overlayTitle.textContent = 'Acesso à câmera necessário';
+        overlayDesc.textContent = reason;
+        manualStartBtnText.textContent = 'Ativar Câmera Agora';
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      if (!animationFrameId) {
+        animationFrameId = requestAnimationFrame(renderLoop);
+      }
+      startWebcam(false);
+    });
+  </script>
+</body>
+</html>
